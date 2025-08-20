@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Personal Growth RPG</title>
+  <!-- Tailwind CDN (for GitHub Pages simplicity) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          boxShadow: { soft: '0 10px 30px rgba(0,0,0,0.35)' },
+          borderRadius: { '2xl': '1.25rem' }
+        }
+      }
+    }
+  </script>
+  <!-- Chart.js for line chart -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <!-- Firebase v10 modular SDK (app, auth, firestore) -->
+  <script type="module" crossorigin src="https://www.gstatic.com/firebasejs/10.12.3/firebase-app.js"></script>
+  <script type="module" crossorigin src="https://www.gstatic.com/firebasejs/10.12.3/firebase-auth.js"></script>
+  <script type="module" crossorigin src="https://www.gstatic.com/firebasejs/10.12.3/firebase-firestore.js"></script>
+  <style>
+    html, body { background:#0b0b0f; color:#e5e7eb; }
+    .accent { color: #a78bfa; }
+    .card { background: #111217; border: 1px solid #1f2430; }
+    .chip { background:#1b1f2a; border:1px solid #2a3142; }
+    .sidebar-link[aria-current="page"] { background:#1a1b22; }
+    .scroll-smooth { scroll-behavior:smooth; }
+  </style>
+</head>
+<body class="min-h-screen scroll-smooth">
+  <!-- Top bar -->
+  <header class="sticky top-0 z-40 backdrop-blur bg-black/40 border-b border-white/10">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex items-center gap-3">
+      <button id="btnSettingsOpen" class="p-2 rounded-xl hover:bg-white/5" title="Cài đặt">
+        <!-- gear icon -->
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.592c.55 0 1.02.398 1.11.94l.213 1.281c.063.379.313.701.659.863l1.2.561c.49.229 1.07.087 1.4-.34l.843-1.076a1.125 1.125 0 0 1 1.593-.21l1.834 1.334c.46.334.575.98.26 1.463l-.724 1.11a1.125 1.125 0 0 0 .08 1.3l.86 1.12c.334.435.334 1.04 0 1.475l-.86 1.12c-.27.35-.338.82-.18 1.233l.724 1.11c.315.483.2 1.129-.26 1.463l-1.834 1.334a1.125 1.125 0 0 1-1.593-.21l-.843-1.076c-.33-.426-.91-.568-1.4-.34l-1.2.561a1.125 1.125 0 0 0-.659.863l-.213 1.281c-.09.542-.56.94-1.11.94h-2.592c-.55 0-1.02-.398-1.11-.94l-.213-1.281a1.125 1.125 0 0 0-.659-.863l-1.2-.561c-.49-.229-1.07-.087-1.4.34l-.843 1.076a1.125 1.125 0 0 1-1.593.21L2.93 18.6a1.125 1.125 0 0 1-.26-1.463l.724-1.11a1.125 1.125 0 0 0-.08-1.3l-.86-1.12a1.125 1.125 0 0 1 0-1.475l.86-1.12c.27-.35.338-.82.18-1.233l-.724-1.11a1.125 1.125 0 0 1 .26-1.463L3.93 3.984c.46-.334 1.129-.273 1.502.14l.843 1.076c.33.426.91.568 1.4.34l1.2-.561c.346-.162.596-.484.659-.863l.213-1.281Z"/>
+          <circle cx="12" cy="12" r="3.5"/>
+        </svg>
+      </button>
+      <h1 class="text-lg font-semibold">Personal Growth RPG</h1>
+      <div class="ml-auto flex items-center gap-2">
+        <!-- Notifications bell -->
+        <button id="btnBell" class="relative p-2 rounded-xl hover:bg-white/5" title="Thông báo">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M14.25 18.75a2.25 2.25 0 0 1-4.5 0m10.5-5.25c0-4.556-3.694-8.25-8.25-8.25S3.75 8.944 3.75 13.5c0 1.335-.356 2.592-1.02 3.696-.37.615.087 1.404.8 1.404h16.94c.713 0 1.17-.79.8-1.404-.664-1.104-1.02-2.361-1.02-3.696Z"/>
+          </svg>
+          <span id="badgeBell" class="hidden absolute -top-1 -right-1 text-xs bg-red-500 text-white rounded-full px-1">!</span>
+        </button>
+        <!-- Avatar + theme selector -->
+        <div class="flex items-center gap-3">
+          <input id="fileAvatar" type="file" accept="image/*" class="hidden" />
+          <button id="btnAvatar" class="h-9 w-9 overflow-hidden rounded-full border border-white/10">
+            <img id="imgAvatar" alt="avatar" src="https://api.dicebear.com/9.x/bottts/svg?seed=hero" class="h-full w-full object-cover" />
+          </button>
+          <select id="selTheme" class="bg-transparent border border-white/10 rounded-xl px-2 py-1">
+            <option value="violet">Violet</option>
+            <option value="emerald">Emerald</option>
+            <option value="rose">Rose</option>
+            <option value="sky">Sky</option>
+            <option value="amber">Amber</option>
+          </select>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 py-6 grid grid-cols-12 gap-6">
+    <!-- Sidebar -->
+    <aside class="col-span-12 md:col-span-3 lg:col-span-2 card rounded-2xl p-3 h-max sticky top-20">
+      <nav class="flex flex-col gap-1" id="sidebar">
+        <a href="#stats" class="sidebar-link px-3 py-2 rounded-xl hover:bg-white/5" aria-current="page">Chỉ số (Stats)</a>
+        <a href="#skills" class="sidebar-link px-3 py-2 rounded-xl hover:bg-white/5">Kỹ năng (Skills)</a>
+        <a href="#tree" class="sidebar-link px-3 py-2 rounded-xl hover:bg-white/5">Cây phát triển</a>
+      </nav>
+    </aside>
+
+    <!-- Content -->
+    <section class="col-span-12 md:col-span-9 lg:col-span-10 flex flex-col gap-6">
+      <!-- Stats -->
+      <section id="stats" class="card rounded-2xl p-4 shadow-soft">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-xl font-semibold">Chỉ số</h2>
+          <div class="text-xs text-white/60">Tự giảm nếu bỏ 2 ngày, từ ngày 3 giảm 1%/ngày</div>
+        </div>
+        <div id="statsBars" class="grid md:grid-cols-2 gap-4"></div>
+      </section>
+
+      <!-- Skills -->
+      <section id="skills" class="card rounded-2xl p-4">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-xl font-semibold">Kỹ năng</h2>
+          <button id="btnNewSkill" class="px-3 py-1 rounded-xl border border-white/10 hover:bg-white/5">+ Thêm kỹ năng</button>
+        </div>
+        <div id="skillsList" class="flex flex-col gap-3"></div>
+      </section>
+
+      <!-- Growth Tree -->
+      <section id="tree" class="card rounded-2xl p-4">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xl font-semibold">Cây phát triển 🌸</h2>
+          <div class="flex items-center gap-2">
+            <button id="btnSwitchTreeView" class="px-3 py-1 rounded-xl border border-white/10 hover:bg-white/5">Chuyển chế độ</button>
+          </div>
+        </div>
+        <div id="treeView" class="mt-4">
+          <!-- Default: Tree canvas -->
+          <div id="treeCanvas" class="flex flex-col md:flex-row gap-6">
+            <div class="flex-1">
+              <div class="rounded-2xl border border-white/10 p-4 h-64 flex items-center justify-center bg-gradient-to-b from-black/20 to-black/40">
+                <svg id="svgTree" viewBox="0 0 200 200" class="w-full h-full">
+                  <!-- Background season -->
+                  <rect id="seasonBg" x="0" y="0" width="200" height="200" fill="#0b0b0f" />
+                  <!-- Simple trunk -->
+                  <rect x="95" y="90" width="10" height="60" fill="#6b4f3b" rx="2"/>
+                  <!-- Branches + blossoms/leaves (updated by JS) -->
+                  <g id="foliage"></g>
+                </svg>
+              </div>
+              <div class="mt-3 grid grid-cols-2 md:grid-cols-4 gap-2 text-xs">
+                <div class="chip px-3 py-2 rounded-xl">Giai đoạn: <span id="lblStage" class="accent font-medium">Cây con</span></div>
+                <div class="chip px-3 py-2 rounded-xl">Mùa: <span id="lblSeason" class="accent font-medium">Xuân</span></div>
+                <div class="chip px-3 py-2 rounded-xl">Chuỗi ngày liên tiếp: <span id="lblStreak" class="accent font-medium">0</span></div>
+                <div class="chip px-3 py-2 rounded-xl">Tỷ lệ hôm nay: <span id="lblToday" class="accent font-medium">0%</span></div>
+              </div>
+            </div>
+            <div class="w-full md:w-80 space-y-2">
+              <div class="text-sm text-white/70">Điều kiện phát triển:</div>
+              <ul class="list-disc pl-5 text-sm text-white/80 space-y-1">
+                <li>Cây con → Cây thành niên: 14 ngày liên tiếp (≥ 70% nhiệm vụ/ngày)</li>
+                <li>Cây thành niên → Cây trưởng thành: 1 tháng liên tiếp</li>
+                <li>Cây trưởng thành → Cây đại thụ: 3 tháng liên tiếp</li>
+                <li>Nếu 2 ngày không đạt 70% → chuyển dần sang mùa đông</li>
+              </ul>
+            </div>
+          </div>
+
+          <!-- Data table view -->
+          <div id="skillsTableView" class="hidden mt-4">
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm">
+                <thead class="text-white/60">
+                  <tr>
+                    <th class="text-left p-2">Kỹ năng</th>
+                    <th class="text-left p-2">Thành thạo (%)</th>
+                    <th class="text-left p-2">Sử dụng (%)</th>
+                  </tr>
+                </thead>
+                <tbody id="tblSkills" class="divide-y divide-white/5"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Progress chart view -->
+          <div id="chartView" class="hidden mt-4">
+            <div class="flex items-center gap-2 mb-2">
+              <select id="selRange" class="bg-transparent border border-white/10 rounded-xl px-2 py-1 text-sm">
+                <option value="7">7 ngày</option>
+                <option value="30">30 ngày</option>
+                <option value="90">90 ngày</option>
+              </select>
+              <span class="text-xs text-white/60">(Stats & Skills)</span>
+            </div>
+            <canvas id="progressChart" height="120"></canvas>
+          </div>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <!-- Settings modal -->
+  <div id="modalSettings" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur flex items-center justify-center p-4">
+    <div class="card rounded-2xl w-full max-w-3xl">
+      <div class="flex items-center justify-between p-4 border-b border-white/10">
+        <h3 class="text-lg font-semibold">Cài đặt</h3>
+        <button id="btnSettingsClose" class="p-2 hover:bg-white/5 rounded-xl">✕</button>
+      </div>
+      <div class="p-4 grid md:grid-cols-2 gap-4">
+        <!-- Tasks config -->
+        <div>
+          <h4 class="font-medium mb-2">Định nghĩa nhiệm vụ</h4>
+          <div class="space-y-2">
+            <input id="inTaskName" class="w-full bg-transparent border border-white/10 rounded-xl px-3 py-2" placeholder="Tên nhiệm vụ" />
+            <div class="grid grid-cols-2 gap-2">
+              <select id="selTaskStat" class="bg-transparent border border-white/10 rounded-xl px-3 py-2">
+                <option value="health">Sức khỏe</option>
+                <option value="intelligence">Trí tuệ</option>
+                <option value="wisdom">Trí khôn</option>
+                <option value="spirit">Tinh thần</option>
+              </select>
+              <input id="inTaskPoints" type="number" min="1" value="5" class="bg-transparent border border-white/10 rounded-xl px-3 py-2" placeholder="Điểm" />
+            </div>
+            <select id="selTaskSkill" class="bg-transparent border border-white/10 rounded-xl px-3 py-2">
+              <option value="">(Giao cho kỹ năng…)</option>
+            </select>
+            <button id="btnAddTask" class="w-full px-3 py-2 rounded-xl border border-white/10 hover:bg-white/5">+ Thêm nhiệm vụ</button>
+            <div id="tasksConfigList" class="text-sm text-white/80 space-y-1"></div>
+          </div>
+        </div>
+
+        <!-- Decay & notifications -->
+        <div>
+          <h4 class="font-medium mb-2">Quy tắc & thông báo</h4>
+          <div class="space-y-2 text-sm">
+            <label class="flex items-center justify-between gap-4">
+              <span>Tỷ lệ yêu cầu/Ngày để tính liên tiếp</span>
+              <input id="inDailyThreshold" type="number" min="0" max="100" value="70" class="w-20 bg-transparent border border-white/10 rounded-xl px-2 py-1 text-right"/>%
+            </label>
+            <label class="flex items-center justify-between gap-4">
+              <span>Số ngày không đạt để vào mùa đông</span>
+              <input id="inWinterBreak" type="number" min="1" max="7" value="2" class="w-20 bg-transparent border border-white/10 rounded-xl px-2 py-1 text-right"/>
+            </label>
+            <label class="flex items-center justify-between gap-4">
+              <span>Thông báo nhắc nhở</span>
+              <select id="selNotif" class="bg-transparent border border-white/10 rounded-xl px-2 py-1">
+                <option value="off">Tắt</option>
+                <option value="daily">Hằng ngày</option>
+                <option value="decay">Khi sắp giảm chỉ số</option>
+              </select>
+            </label>
+          </div>
+          <div class="mt-4">
+            <h4 class="font-medium mb-2">Chủ đề</h4>
+            <p class="text-sm text-white/70">Chọn ở góc phải trên thanh tiêu đề.</p>
+          </div>
+        </div>
+      </div>
+      <div class="p-4 border-t border-white/10 flex items-center justify-end gap-2">
+        <button id="btnSignOut" class="px-3 py-2 rounded-xl border border-white/10 hover:bg-white/5">Đăng xuất</button>
+        <button id="btnSaveSettings" class="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20">Lưu</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Auth gate -->
+  <div id="authGate" class="fixed inset-0 bg-black/80 backdrop-blur z-[60] hidden items-center justify-center p-4">
+    <div class="card rounded-2xl w-full max-w-md p-6 text-center">
+      <h3 class="text-xl font-semibold mb-2">Đăng nhập để bắt đầu</h3>
+      <p class="text-white/70 text-sm mb-4">Dùng Google hoặc Email để lưu tiến trình lâu dài.</p>
+      <div class="flex flex-col gap-2">
+        <button id="btnGoogle" class="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20">Đăng nhập với Google</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN SCRIPT -->
+  <script type="module">
+    // -------- Firebase bootstrapping --------
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.3/firebase-app.js';
+    import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/10.12.3/firebase-auth.js';
+    import { getFirestore, doc, getDoc, setDoc, updateDoc, collection, addDoc, getDocs, query, where, orderBy, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.3/firebase-firestore.js';
+
+    // TODO: paste your Firebase config here
+    const firebaseConfig = {
+      apiKey: "YOUR_API_KEY",
+      authDomain: "YOUR_PROJECT.firebaseapp.com",
+      projectId: "YOUR_PROJECT_ID",
+      storageBucket: "YOUR_PROJECT.appspot.com",
+      messagingSenderId: "YOUR_SENDER_ID",
+      appId: "YOUR_APP_ID",
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    // --------- UI helpers ---------
+    const $ = (sel) => document.querySelector(sel);
+    const $$ = (sel) => Array.from(document.querySelectorAll(sel));
+
+    const userState = { uid: null, profile: null, stats: null, settings: null };
+    const defaultStats = { health: 50, intelligence: 50, wisdom: 50, spirit: 50, lastDecay: null };
+    const defaultSettings = { dailyThreshold: 70, winterBreak: 2, notif: 'daily', theme: 'violet' };
+    const growthState = { stage: 'seedling', season: 'spring', streak: 0, todayRatio: 0 };
+
+    function setTheme(theme) {
+      const colors = {
+        violet: '#a78bfa',
+        emerald: '#34d399',
+        rose: '#fb7185',
+        sky: '#38bdf8',
+        amber: '#f59e0b'
+      };
+      document.documentElement.style.setProperty('--accent', colors[theme] || colors.violet);
+      $$('#statsBars .accent, #lblStage, #lblSeason, #lblStreak, #lblToday').forEach(e=> e.style.color = 'var(--accent)');
+    }
+
+    // Render stat bars
+    function renderStats(stats) {
+      const rows = [
+        { key: 'health', label: 'Sức khỏe' },
+        { key: 'intelligence', label: 'Trí tuệ' },
+        { key: 'wisdom', label: 'Trí khôn' },
+        { key: 'spirit', label: 'Tinh thần' },
+      ];
+      $('#statsBars').innerHTML = rows.map(r => `
+        <div class="p-3 rounded-2xl border border-white/10">
+          <div class="flex items-center justify-between mb-2 text-sm">
+            <span>${r.label}</span>
+            <span class="accent font-medium">${Math.round(stats[r.key]||0)}%</span>
+          </div>
+          <div class="w-full h-3 bg-white/5 rounded-xl overflow-hidden">
+            <div class="h-full" style="width:${Math.min(100, Math.max(0, stats[r.key]||0))}%; background:var(--accent);"></div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // Growth tree visuals (very simple, season color & blossom density)
+    function renderTree() {
+      $('#lblStage').textContent = stageLabel(growthState.stage);
+      $('#lblSeason').textContent = seasonLabel(growthState.season);
+      $('#lblStreak').textContent = growthState.streak;
+      $('#lblToday').textContent = Math.round(growthState.todayRatio*100) + '%';
+
+      const foliage = $('#foliage');
+      foliage.innerHTML = '';
+      const seasonColors = {
+        spring: '#f472b6', // pink blossoms
+        summer: '#86efac', // green leaves
+        autumn: '#f59e0b', // orange leaves
+        winter: '#94a3b8' // gray sparse
+      };
+      const color = seasonColors[growthState.season];
+
+      const density = growthState.season === 'winter' ? 10 : growthState.stage === 'seedling' ? 20 : growthState.stage === 'young' ? 40 : growthState.stage === 'mature' ? 70 : 90;
+      for (let i=0;i<density;i++) {
+        const cx = 60 + Math.random()*80; // around trunk
+        const cy = 40 + Math.random()*70;
+        const r = 2 + Math.random()*3;
+        const el = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        el.setAttribute('cx', cx);
+        el.setAttribute('cy', cy);
+        el.setAttribute('r', r);
+        el.setAttribute('fill', color);
+        foliage.appendChild(el);
+      }
+
+      const bg = { spring:'#0b0b0f', summer:'#0b0f0b', autumn:'#0f0c0b', winter:'#0b0b0f' };
+      $('#seasonBg').setAttribute('fill', bg[growthState.season]);
+    }
+
+    function stageLabel(s){ return s==='seedling'?'Cây con': s==='young'?'Cây thành niên': s==='mature'?'Cây trưởng thành': 'Cây đại thụ'; }
+    function seasonLabel(s){ return {spring:'Xuân',summer:'Hạ',autumn:'Thu',winter:'Đông'}[s] || 'Xuân'; }
+
+    // ---------- Firestore data ----------
+    async function ensureUserDocs(uid){
+      const uref = doc(db, 'users', uid);
+      const sref = doc(db, 'stats', uid);
+      const gref = doc(db, 'growthTree', uid);
+      const pref = await getDoc(uref);
+      if(!pref.exists()) await setDoc(uref, { avatar: '', theme: defaultSettings.theme, createdAt: serverTimestamp() });
+      const sdoc = await getDoc(sref);
+      if(!sdoc.exists()) await setDoc(sref, defaultStats);
+      const gdoc = await getDoc(gref);
+      if(!gdoc.exists()) await setDoc(gref, { stage:'seedling', season:'spring', streak:0, lastDay:'', todayRatio:0 });
+    }
+
+    function todayKey(){
+      const d = new Date();
+      return d.toISOString().slice(0,10); // YYYY-MM-DD
+    }
+
+    async function loadAll(uid){
+      // user
+      const u = await getDoc(doc(db,'users',uid));
+      userState.profile = u.data();
+      $('#selTheme').value = userState.profile.theme || 'violet';
+      setTheme($('#selTheme').value);
+      if(userState.profile.avatar) $('#imgAvatar').src = userState.profile.avatar;
+
+      // stats
+      const s = await getDoc(doc(db,'stats',uid));
+      userState.stats = s.data()||defaultStats; renderStats(userState.stats);
+
+      // settings
+      const set = await getDoc(doc(db,'settings',uid));
+      userState.settings = set.exists()? set.data(): defaultSettings;
+      $('#inDailyThreshold').value = userState.settings.dailyThreshold||70;
+      $('#inWinterBreak').value = userState.settings.winterBreak||2;
+      $('#selNotif').value = userState.settings.notif||'daily';
+
+      // growth
+      const g = await getDoc(doc(db,'growthTree',uid));
+      const gd = g.data();
+      growthState.stage = gd.stage; growthState.season = gd.season; growthState.streak = gd.streak; growthState.todayRatio = gd.todayRatio||0;
+      renderTree();
+
+      // skills for lists and table
+      await renderSkills(uid);
+      await fillSkillOptions();
+      await renderSkillTable(uid);
+      await renderChart(uid, parseInt($('#selRange').value,10));
+
+      // auto-decay check
+      applyStatDecayIfNeeded();
+    }
+
+    // --------- Skills ----------
+    async function renderSkills(uid){
+      const list = $('#skillsList'); list.innerHTML='';
+      const snap = await getDocs(collection(db,'skills',uid,'items'));
+      if(snap.empty){
+        list.innerHTML = '<div class="text-white/60 text-sm">Chưa có kỹ năng. Bấm “+ Thêm kỹ năng”.</div>';
+        return;
+      }
+      snap.forEach(d=>{
+        const sk = d.data();
+        const el = document.createElement('div');
+        el.className = 'rounded-2xl border border-white/10 p-3';
+        el.innerHTML = `
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="font-medium">${sk.name}</div>
+              <div class="text-xs text-white/60">Cấp: ${Math.round(sk.level||0)} | Tiến trình: ${Math.round((sk.progress||0))}%</div>
+            </div>
+            <button class="px-2 py-1 text-xs rounded-lg border border-white/10 hover:bg-white/5" data-skill="${d.id}">+ Nhiệm vụ</button>
+          </div>
+          <div class="mt-2 flex flex-col gap-1" id="tasks-${d.id}"></div>
+        `;
+        list.appendChild(el);
+      });
+
+      // render tasks under each skill
+      for (const d of snap.docs){
+        const taskWrap = document.getElementById(`tasks-${d.id}`);
+        const q = await getDocs(query(collection(db,'tasks',uid,'items'), where('skillId','==',d.id)));
+        if(q.empty){ taskWrap.innerHTML = '<div class="text-xs text-white/50">(Chưa có nhiệm vụ)</div>'; continue; }
+        q.forEach(t=>{
+          const tv = t.data();
+          const row = document.createElement('div');
+          row.className = 'text-sm flex items-center justify-between bg-white/5 rounded-xl px-3 py-2';
+          row.innerHTML = `
+            <div class="truncate">
+              <div>${tv.name}</div>
+              <div class="text-xs text-white/50">+${tv.points} vào ${labelOfStat(tv.stat)}</div>
+            </div>
+            <button class="px-2 py-1 text-xs rounded-lg bg-white/10 hover:bg-white/20" data-do="${t.id}">Hoàn thành</button>
+          `;
+          row.querySelector('button').addEventListener('click', ()=> completeTask(uid, t.id, tv));
+          taskWrap.appendChild(row);
+        })
+      }
+
+      // bind quick add task button
+      $$('#skillsList [data-skill]').forEach(btn=>{
+        btn.addEventListener('click', ()=>{
+          $('#selTaskSkill').value = btn.getAttribute('data-skill');
+          $('#btnSettingsOpen').click();
+        })
+      });
+    }
+
+    async function fillSkillOptions(){
+      const sel = $('#selTaskSkill');
+      sel.innerHTML = '<option value="">(Giao cho kỹ năng…)</option>';
+      const uid = userState.uid; if(!uid) return;
+      const snap = await getDocs(collection(db,'skills',uid,'items'));
+      snap.forEach(d=>{
+        const opt = document.createElement('option');
+        opt.value = d.id; opt.textContent = d.data().name; sel.appendChild(opt);
+      });
+    }
+
+    async function renderSkillTable(uid){
+      const tbody = $('#tblSkills'); tbody.innerHTML='';
+      const snap = await getDocs(collection(db,'skills',uid,'items'));
+      snap.forEach(d=>{
+        const sk = d.data();
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td class="p-2">${sk.name}</td>
+          <td class="p-2">${Math.round(sk.mastery||0)}</td>
+          <td class="p-2">${Math.round(sk.usage||0)}</td>
+        `;
+        tbody.appendChild(tr);
+      })
+    }
+
+    // --------- Tasks ----------
+    function labelOfStat(key){
+      return {health:'Sức khỏe', intelligence:'Trí tuệ', wisdom:'Trí khôn', spirit:'Tinh thần'}[key] || key;
+    }
+
+    async function completeTask(uid, taskId, task){
+      // update today history
+      const day = todayKey();
+      await addDoc(collection(db,'history',uid,'days'), { day, taskId, stat: task.stat, points: task.points, createdAt: serverTimestamp() });
+
+      // apply to stats
+      userState.stats[task.stat] = Math.min(100, (userState.stats[task.stat]||0) + task.points);
+      await updateDoc(doc(db,'stats',uid), { [task.stat]: userState.stats[task.stat], lastDecay: serverTimestamp() });
+      renderStats(userState.stats);
+
+      // update growth today ratio
+      const totalToday = await getDocs(query(collection(db,'history',uid,'days'), where('day','==',day)));
+      const allTasks = await getDocs(collection(db,'tasks',uid,'items'));
+      const ratio = allTasks.size ? Math.min(1, totalToday.size / Math.max(1, Math.ceil(allTasks.size*0.7))) : 1; // approximate
+      growthState.todayRatio = ratio; $('#lblToday').textContent = Math.round(ratio*100)+'%';
+
+      await updateStreakAndSeason(uid, ratio);
+
+      // bump skill progress if assigned
+      if(task.skillId){
+        const sref = doc(db,'skills',uid,'items',task.skillId);
+        const sdoc = await getDoc(sref);
+        if(sdoc.exists()){
+          const sv = sdoc.data();
+          const prog = Math.min(100, (sv.progress||0) + task.points);
+          const lvl = (sv.level||0) + (prog>=100?1:0);
+          await updateDoc(sref, { progress: prog%100, level: lvl, usage: Math.min(100,(sv.usage||0)+5) });
+        }
+      }
+
+      // notify badge
+      $('#badgeBell').classList.remove('hidden');
+      setTimeout(()=> $('#badgeBell').classList.add('hidden'), 2000);
+    }
+
+    async function updateStreakAndSeason(uid, todayRatio){
+      const threshold = (userState.settings?.dailyThreshold ?? 70)/100;
+      let g = await getDoc(doc(db,'growthTree',uid)); g = g.data();
+      const lastDay = g.lastDay || '';
+      const current = todayKey();
+
+      // compute if consecutive day
+      let newStreak = g.streak || 0;
+      if (todayRatio >= threshold) {
+        if(lastDay){
+          const y = new Date(lastDay); const t = new Date(current);
+          const diff = Math.round((t - y)/86400000);
+          newStreak = (diff===1 || diff===0) ? newStreak + (diff===1?1:0) : 1;
+        } else newStreak = 1;
+      } else {
+        // miss today doesn’t immediately reset streak, but affects winter logic
+      }
+
+      // stage upgrades
+      let stage = g.stage || 'seedling';
+      if (newStreak >= 14 && stage==='seedling') stage='young';
+      if (newStreak >= 14+30 && stage==='young') stage='mature';
+      if (newStreak >= 14+30+90 && stage==='mature') stage='great';
+
+      // season logic: if 2 days under threshold → winter, else cycle S-H-T
+      let season = g.season || 'spring';
+      const winterBreak = userState.settings?.winterBreak ?? 2;
+      // count recent under-threshold days
+      const histSnap = await getDocs(query(collection(db,'history',uid,'days'), orderBy('createdAt','desc')));
+      // approximation: check last N=7 entries' days
+      const daysMap = new Map();
+      histSnap.forEach(h=>{ const d = h.data().day; daysMap.set(d, (daysMap.get(d)||0)+1); });
+      // compute last two days seen
+      const d0 = new Date(); const d1 = new Date(Date.now()-86400000); const d2 = new Date(Date.now()-2*86400000);
+      const key0 = d0.toISOString().slice(0,10), key1 = d1.toISOString().slice(0,10), key2 = d2.toISOString().slice(0,10);
+      const allTaskCount = (await getDocs(collection(db,'tasks',uid,'items'))).size || 1;
+      const r0 = (daysMap.get(key0)||0)/Math.max(1,Math.ceil(allTaskCount*0.7));
+      const r1 = (daysMap.get(key1)||0)/Math.max(1,Math.ceil(allTaskCount*0.7));
+      const r2 = (daysMap.get(key2)||0)/Math.max(1,Math.ceil(allTaskCount*0.7));
+      const underCount = [r1, r2].filter(r=> r<threshold).length;
+      if (underCount >= winterBreak) season = 'winter';
+      else {
+        // advance season when reaching portions of streak: 0-13 spring, 14-43 summer, 44-133 autumn, else winter fallback handled above
+        if (newStreak < 14) season='spring';
+        else if (newStreak < 14+30) season='summer';
+        else season='autumn';
+      }
+
+      growthState.streak = newStreak; growthState.stage = stage; growthState.season = season; growthState.todayRatio = todayRatio;
+      renderTree();
+      await updateDoc(doc(db,'growthTree',uid), { streak:newStreak, stage, season, todayRatio, lastDay: current });
+    }
+
+    function applyStatDecayIfNeeded(){
+      // simple client-side decay demo: if >2 days, start 1%/day
+      const s = userState.stats; if(!s) return;
+      const last = s.lastDecay ? new Date(s.lastDecay.toDate ? s.lastDecay.toDate() : s.lastDecay) : null;
+      if(!last) return;
+      const days = Math.floor((Date.now() - last.getTime())/86400000);
+      if(days <= 2) return;
+      const dec = Math.max(0, days - 2); // days after 2nd day
+      ['health','intelligence','wisdom','spirit'].forEach(k=> s[k] = Math.max(0, s[k] - dec));
+      renderStats(s);
+    }
+
+    // --------- Chart ---------
+    let chart;
+    async function renderChart(uid, range){
+      const ctx = $('#progressChart');
+      const end = new Date();
+      const start = new Date(Date.now() - range*86400000);
+      const labels = [];
+      for(let t = new Date(start); t <= end; t.setDate(t.getDate()+1)){
+        labels.push(t.toISOString().slice(0,10));
+      }
+      // create a naive series using history counts per day (proxy of activity)
+      const histSnap = await getDocs(query(collection(db,'history',uid,'days')));
+      const counts = Object.fromEntries(labels.map(d=>[d,0]));
+      histSnap.forEach(h=>{ const d = h.data().day; if(counts[d]!=null) counts[d]++; });
+      const series = labels.map(d=> counts[d]);
+
+      if(chart) chart.destroy();
+      chart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [{ label: 'Nhiệm vụ hoàn thành/ngày', data: series }]
+        },
+        options: { responsive: true, maintainAspectRatio:false }
+      });
+    }
+
+    // --------- Settings / Tasks creation ---------
+    $('#btnSettingsOpen').addEventListener('click', ()=> $('#modalSettings').classList.remove('hidden'));
+    $('#btnSettingsClose').addEventListener('click', ()=> $('#modalSettings').classList.add('hidden'));
+
+    $('#btnNewSkill').addEventListener('click', async ()=>{
+      const name = prompt('Tên kỹ năng:'); if(!name) return;
+      await addDoc(collection(db,'skills',userState.uid,'items'), { name, level:0, progress:0, mastery:0, usage:0 });
+      await renderSkills(userState.uid); await fillSkillOptions(); await renderSkillTable(userState.uid);
+    });
+
+    $('#btnAddTask').addEventListener('click', async ()=>{
+      const name = $('#inTaskName').value.trim(); if(!name) return alert('Nhập tên nhiệm vụ');
+      const stat = $('#selTaskStat').value; const points = parseInt($('#inTaskPoints').value,10)||1; const skillId = $('#selTaskSkill').value||null;
+      await addDoc(collection(db,'tasks',userState.uid,'items'), { name, stat, points, skillId, createdAt: serverTimestamp() });
+      $('#inTaskName').value='';
+      await renderSkills(userState.uid); await renderChart(userState.uid, parseInt($('#selRange').value,10));
+    });
+
+    $('#btnSaveSettings').addEventListener('click', async ()=>{
+      const settings = {
+        dailyThreshold: parseInt($('#inDailyThreshold').value,10)||70,
+        winterBreak: parseInt($('#inWinterBreak').value,10)||2,
+        notif: $('#selNotif').value,
+      };
+      await setDoc(doc(db,'settings',userState.uid), settings, { merge:true });
+      userState.settings = settings; alert('Đã lưu cài đặt');
+    });
+
+    $('#selRange').addEventListener('change', ()=> renderChart(userState.uid, parseInt($('#selRange').value,10)) );
+
+    // Avatar + theme
+    $('#btnAvatar').addEventListener('click', ()=> $('#fileAvatar').click());
+    $('#fileAvatar').addEventListener('change', async (e)=>{
+      const file = e.target.files?.[0]; if(!file) return;
+      const reader = new FileReader();
+      reader.onload = async ()=>{
+        $('#imgAvatar').src = reader.result;
+        await updateDoc(doc(db,'users',userState.uid), { avatar: reader.result });
+      };
+      reader.readAsDataURL(file);
+    });
+    $('#selTheme').addEventListener('change', async (e)=>{
+      setTheme(e.target.value);
+      await updateDoc(doc(db,'users',userState.uid), { theme: e.target.value });
+    });
+
+    // Tree view switch
+    const views = ['treeCanvas','skillsTableView','chartView'];
+    let currentView = 0;
+    $('#btnSwitchTreeView').addEventListener('click', ()=>{
+      document.getElementById(views[currentView]).classList.add('hidden');
+      currentView = (currentView+1)%views.length;
+      document.getElementById(views[currentView]).classList.remove('hidden');
+    });
+
+    // Sidebar active link
+    const observer = new IntersectionObserver(entries=>{
+      entries.forEach(ent=>{
+        if(ent.isIntersecting){
+          $$('#sidebar a').forEach(a=> a.removeAttribute('aria-current'));
+          const link = $(`#sidebar a[href="#${ent.target.id}"]`);
+          if(link) link.setAttribute('aria-current','page');
+        }
+      })
+    }, { threshold: 0.3 });
+    ['stats','skills','tree'].forEach(id=> observer.observe(document.getElementById(id)) );
+
+    // Notifications badge demo
+    $('#btnBell').addEventListener('click', ()=> $('#badgeBell').classList.add('hidden'));
+
+    // Auth
+    $('#btnGoogle').addEventListener('click', async ()=>{
+      const provider = new GoogleAuthProvider();
+      await signInWithPopup(auth, provider);
+    });
+    $('#btnSignOut').addEventListener('click', ()=> signOut(auth));
+
+    onAuthStateChanged(auth, async (user)=>{
+      if(!user){
+        $('#authGate').classList.remove('hidden');
+        userState.uid = null; return;
+      }
+      $('#authGate').classList.add('hidden');
+      userState.uid = user.uid;
+      await ensureUserDocs(user.uid);
+      await loadAll(user.uid);
+    });
+  </script>
+</body>
+</html>
